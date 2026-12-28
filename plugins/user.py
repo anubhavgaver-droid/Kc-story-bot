@@ -1,0 +1,124 @@
+import asyncio, difflib, re
+from pyrogram import Client, filters
+from pyrogram.errors import FloodWait, UserNotParticipant
+from pyrogram.types import InlineKeyboardMarkup as KB, InlineKeyboardButton as B, WebAppInfo
+from config import URL, FREE, ADMINS, sc
+from db import db, settings, user, log
+
+stop = set()
+busy = set()
+
+async def joined(c, m):
+    s = await settings()
+    if not s["fsub"]:
+        return True
+    try:
+        await c.get_chat_member(s["fsub"], m.from_user.id)
+        return True
+    except UserNotParticipant:
+        await m.reply(sc("join our channel first, then try again"),
+                      reply_markup=KB([[B("Join Channel", url=s["fsublink"])]]))
+        return False
+
+async def card(m, s, uid):
+    await db.users.update_one({"_id": uid}, {"$set": {"current": s["_id"]}}, upsert=True)
+    owned = s["_id"] in (await user(uid)).get("owned", [])
+    access = "Full access" if owned else f"Episodes 1-{FREE} free. Full story ₹{s['price']}"
+    buttons = [[B("💾 Save", callback_data=f"save:{s['_id']}")]]
+    if not owned:
+        buttons.append([B(f"🔓 Buy ₹{s['price']}", callback_data=f"buy:{s['_id']}")])
+    await m.reply_photo(s["poster"], caption=f"**{s['name']}**\n{s['category']} • {s['status']}\n\n"
+                        f"{s['about'][:600]}\n\n{access}\n" + sc("send episode numbers, e.g. 3 or 1-10"),
+                        reply_markup=KB(buttons))
+
+@Client.on_message(filters.command("start") & filters.private)
+async def start(c, m):
+    new = await db.users.update_one({"_id": m.from_user.id}, {"$setOnInsert": {"owned": [], "saved": []}}, upsert=True)
+    if new.upserted_id:
+        await log(c, f"👤 New user: {m.from_user.mention} ({m.from_user.id})")
+    if not await joined(c, m):
+        return
+    if len(m.command) > 1:
+        for sid in re.findall(r"\d+", m.command[1]):
+            s = await db.stories.find_one({"_id": int(sid)})
+            if s:
+                await card(m, s, m.from_user.id)
+        return
+    kb = KB([[B("📱 Open Mini App", web_app=WebAppInfo(url=URL))]]) if URL else None
+    await m.reply("🎧 " + sc("welcome to kc story seller bot. send a story name to search.")
+                  + "\n/saved  /stop", reply_markup=kb)
+
+@Client.on_message(filters.command("saved") & filters.private)
+async def saved(_, m):
+    ids = (await user(m.from_user.id)).get("saved", [])
+    names = [s["name"] async for s in db.stories.find({"_id": {"$in": ids}})]
+    await m.reply("\n".join(names) or sc("nothing saved yet"))
+
+@Client.on_message(filters.command("stop") & filters.private)
+async def halt(_, m):
+    stop.add(m.from_user.id)
+    await m.reply(sc("stopping"))
+
+@Client.on_callback_query(filters.regex(r"^save:"))
+async def buttons(c, q):
+    sid = int(q.data.split(":")[1])
+    await db.users.update_one({"_id": q.from_user.id}, {"$addToSet": {"saved": sid}}, upsert=True)
+    await q.answer("Saved")
+
+async def remove_later(msg, minutes):
+    await asyncio.sleep(minutes * 60)
+    await msg.delete()
+
+@Client.on_message(filters.text & filters.private & ~filters.regex("^/"))
+async def text(c, m):
+    if not await joined(c, m):
+        return
+    uid, t = m.from_user.id, m.text.strip()
+    if not re.fullmatch(r"[\d\s,\-]+", t):
+        all_stories = {s["name"].lower(): s async for s in db.stories.find()}
+        hits = [n for n in all_stories if t.lower() in n] or difflib.get_close_matches(t.lower(), all_stories, 3, 0.5)
+        for n in hits[:3]:
+            await card(m, all_stories[n], uid)
+        if not hits:
+            await m.reply(sc("story not found"))
+        return
+    u = await user(uid)
+    sid = u.get("current")
+    if not sid:
+        return await m.reply(sc("search a story first"))
+    if uid in busy:
+        return await m.reply(sc("please wait, or send /stop"))
+    wanted = set()
+    for a, b in re.findall(r"(\d+)(?:\s*-\s*(\d+))?", t):
+        wanted.update(range(int(a), min(int(b or a), int(a) + 2000) + 1))
+    files = [e async for e in db.episodes.find({"story": sid, "numbers": {"$in": list(wanted)}})]
+    files.sort(key=lambda e: e["numbers"][0])
+    if sid not in u.get("owned", []):
+        locked = [e for e in files if e["numbers"][-1] > FREE]
+        files = [e for e in files if e not in locked]
+        if locked:
+            await m.reply("🔒 " + sc("some episodes are locked. buy the full story."))
+    if not files:
+        return
+    s = await settings()
+    busy.add(uid)
+    stop.discard(uid)
+    status = await m.reply("⏳ " + sc("please wait"))
+    try:
+        for i, e in enumerate(files):
+            if uid in stop:
+                break
+            if i % 10 == 0:
+                await status.edit_text(f"📤 {sc('sending')} {i + 1}/{len(files)}")
+            while True:
+                try:
+                    msg = await c.send_cached_media(uid, e["file_id"], caption=e["title"], protect_content=s["protect"])
+                    break
+                except FloodWait as f:
+                    await asyncio.sleep(f.value)
+            if s["delete"]:
+                asyncio.create_task(remove_later(msg, s["delete"]))
+            await asyncio.sleep(1)
+        await status.edit_text("✅ " + sc("delivery finished"))
+    finally:
+        busy.discard(uid)
