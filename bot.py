@@ -119,7 +119,6 @@ async def main():
                                        scope=BotCommandScopeChat(chat_id=admin_id))
         except Exception as e:
             print("Command menu error:", e)
-    await set_commands()
     await log(app, "♻️ Bot restarted successfully")
     warmer = asyncio.create_task(warm())
     await idle()
