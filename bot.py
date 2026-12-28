@@ -24,7 +24,7 @@ async def stories(_):
             files += 1
         sales = await db.users.count_documents({"owned": s["_id"]})
         out.append({"id": s["_id"], "name": s["name"], "status": s["status"],
-                    "category": s["category"], "price": s["price"],
+                    "category": s["category"], "language": s.get("language", ""), "price": s["price"],
                     "about": s["about"], "episodes": len(count), "files": files, "sales": sales})
     return web.json_response({"bot": app.me.username, "stories": out})
 
