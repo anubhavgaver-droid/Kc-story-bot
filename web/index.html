@@ -21,57 +21,71 @@ nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);p
 nav button{flex:1;background:none;color:var(--mut);font-size:12px;padding:10px 0}nav button.on{background:none;color:var(--acc)}nav i{display:block;font:22px system-ui}
 .ava{width:90px;height:90px;border-radius:50%;display:grid;place-items:center;font-size:38px;background:var(--acc);color:#fff;margin:20px auto;object-fit:cover}
 #load{position:fixed;inset:0;background:#0b0b0f;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9}
-.fan{position:relative;width:150px;height:200px;margin-bottom:50px}
-.fan i{position:absolute;inset:0;border-radius:18px;background:linear-gradient(#742,#201) center/cover;box-shadow:0 8px 24px #000a;transform-origin:50% 130%;transition:transform .5s,opacity .5s}
+#load{overflow:hidden}.fan{position:relative;width:150px;height:200px;margin-bottom:90px}
+.fan i{position:absolute;inset:0;border-radius:18px;background:center/cover;box-shadow:0 8px 24px #000c;opacity:0;transition:transform .7s ease,opacity .7s,filter .7s}
 .spin{width:36px;height:36px;border:4px solid #333;border-top-color:#fff;border-radius:50%;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(360deg)}}
+.hero{background:linear-gradient(135deg,#ff3f6c,#7b2ff7);color:#fff;border-radius:0 0 28px 28px;padding:28px 16px 48px;display:flex;gap:14px;align-items:center}.hero .ava{width:72px;height:72px;margin:0;border:3px solid #fff;font-size:30px}.hero p{color:#eee;margin:2px 0}.hero h2{margin:0}
+.stats{display:flex;gap:10px;margin:-28px 14px 0}.stats button{flex:1;background:var(--card);color:var(--fg);box-shadow:0 6px 18px #0006;font-size:20px}.stats small{display:block;font-size:12px}
+.menu{background:var(--card);border-radius:18px;margin:8px 0 18px}.menu button{display:flex;width:100%;align-items:center;gap:12px;background:none;color:var(--fg);padding:16px;text-align:left;border-radius:0;border-bottom:1px solid #8882}.menu button:last-child{border:0}.menu span{flex:1}.menu em{font-style:normal;color:var(--mut)}
+.sw{width:42px;height:24px;border-radius:12px;background:#666;position:relative}.sw:after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .2s}.sw.y{background:var(--acc)}.sw.y:after{left:21px}
 </style>
 <div id="load"><div class="fan"><i></i><i></i><i></i><i></i><i></i></div><h2>WELCOME TO<br>KC STORY SELLER</h2><p>Stories delivered to your chat</p><div class="spin"></div></div>
 <div id="page"></div><nav></nav>
 <script>
 const tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand()}
 const U=(tg&&tg.initDataUnsafe.user)||{},$=s=>document.querySelector(s);
-let S=[],bot="",me={owned:[],saved:[]},cart=[],tab="Home",cat="All",q="",note="Loading stories...";
+let S=[],bot="",me={owned:[],saved:[]},cart=[],tab="Home",cat="All",plat="All",q="",note="Loading stories...";
 let lang="en";try{lang=localStorage.lang||"en"}catch(e){}
-const HI={"Search stories":"कहानी खोजें","Popular":"लोकप्रिय","Trending Now":"अभी ट्रेंडिंग","BROWSE ALL CATEGORIES ›":"सभी कैटेगरी देखें ›","⭐ New stories added regularly":"⭐ नई कहानियाँ जुड़ती रहती हैं","Add to Cart 🛍":"कार्ट में डालें 🛍","Add to Cart":"कार्ट में डालें","✓ In Cart":"✓ कार्ट में है","Remove":"हटाएँ","Your bag is empty.":"आपका बैग खाली है।","PROCEED":"आगे बढ़ें","Purchased":"खरीदी हुई","Saved":"सेव की हुई","📚 My Library":"📚 मेरी लाइब्रेरी","🛍 My Bag":"🛍 मेरा बैग","🌓 Dark / Light":"🌓 डार्क / लाइट","💬 Open Bot":"💬 बॉट खोलें","🔒 Buy Now":"🔒 अभी खरीदें","← Back":"← वापस","Home":"होम","Explore":"खोजें","Cart":"कार्ट","Library":"लाइब्रेरी","Profile":"प्रोफाइल","No stories here yet.":"अभी कोई कहानी नहीं है।"};
+const HI={"MY ACTIVITY":"मेरी गतिविधि","SETTINGS":"सेटिंग्स","SUPPORT":"सहायता","Dark Mode":"डार्क मोड","Language":"भाषा","My Library":"मेरी लाइब्रेरी","My Bag":"मेरा बैग","Open Bot":"बॉट खोलें","Search stories":"कहानी खोजें","Popular":"लोकप्रिय","Trending Now":"अभी ट्रेंडिंग","BROWSE ALL CATEGORIES ›":"सभी कैटेगरी देखें ›","⭐ New stories added regularly":"⭐ नई कहानियाँ जुड़ती रहती हैं","Add to Cart 🛍":"कार्ट में डालें 🛍","Add to Cart":"कार्ट में डालें","✓ In Cart":"✓ कार्ट में है","Remove":"हटाएँ","Your bag is empty.":"आपका बैग खाली है।","PROCEED":"आगे बढ़ें","Purchased":"खरीदी हुई","Saved":"सेव की हुई","📚 My Library":"📚 मेरी लाइब्रेरी","🛍 My Bag":"🛍 मेरा बैग","🌓 Dark / Light":"🌓 डार्क / लाइट","💬 Open Bot":"💬 बॉट खोलें","🔒 Buy Now":"🔒 अभी खरीदें","← Back":"← वापस","Home":"होम","Explore":"खोजें","Cart":"कार्ट","Library":"लाइब्रेरी","Profile":"प्रोफाइल","No stories here yet.":"अभी कोई कहानी नहीं है।"};
 function translate(){if(lang!="hi")return;const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){const t=n.nodeValue.trim();if(HI[t])n.nodeValue=n.nodeValue.replace(t,HI[t])}document.querySelectorAll("input").forEach(i=>i.placeholder=HI["Search stories"])}
 const langBtn=()=>`<button data-a="lang">${lang=="en"?"हिं":"EN"}</button>`;
 const esc=t=>String(t).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt()+";");
 const add=s=>`<button data-a="cart" data-v="${s.id}">${cart.includes(s.id)?"✓ In Cart":"Add to Cart 🛍"}</button>`;
 const card=s=>`<div class="c"><img loading="lazy" src="/poster/${s.id}" data-a="open" data-v="${s.id}"><b>${esc(s.name)}</b><small>${esc(s.category)} · ${s.episodes} eps</small><b>₹${s.price}</b>${add(s)}</div>`;
 const grid=a=>a.length?`<div class="grid">${a.map(card).join("")}</div>`:`<p class="box">${note||"No stories here yet."}</p>`;
-const found=()=>S.filter(s=>(cat=="All"||s.category==cat)&&s.name.toLowerCase().includes(q.toLowerCase()));
+const found=()=>S.filter(s=>(cat=="All"||s.category==cat)&&(plat=="All"||s.platform==plat)&&s.name.toLowerCase().includes(q.toLowerCase()));
 const views={
  Home(){return`<header><div class="top"><input id="q" placeholder="Search stories"><button data-a="theme">☀</button>${langBtn()}</div><p style="color:#fff">⭐ New stories added regularly</p></header><main>
  <h3>Popular</h3><div class="row">${[...S].sort((a,b)=>b.sales-a.sales).slice(0,3).map((s,i)=>`<div class="rank" data-a="open" data-v="${s.id}"><span>${i+1}</span><img src="/poster/${s.id}"></div>`).join("")}</div>
  <button class="ban" data-a="tab" data-v="Explore">BROWSE ALL CATEGORIES ›</button><h3>Trending Now</h3>${grid(S)}</main>`},
- Explore(){const c=["All",...new Set(S.map(s=>s.category))];return`<header><input id="q" style="width:100%" placeholder="Search stories" value="${esc(q)}"></header><main><div class="chips">${c.map(x=>`<button class="${x==cat?"on":""}" data-a="cat" data-v="${esc(x)}">${esc(x)}</button>`).join("")}</div><div id="res">${grid(found())}</div></main>`},
+ Explore(){const c=["All",...new Set(S.map(s=>s.category))];return`<header><input id="q" style="width:100%" placeholder="Search stories" value="${esc(q)}"></header><main><div class="chips">${c.map(x=>`<button class="${x==cat?"on":""}" data-a="cat" data-v="${esc(x)}">${esc(x)}</button>`).join("")}</div><div class="chips">${["All",...new Set(S.map(s=>s.platform).filter(Boolean))].map(x=>`<button class="${x==plat?"on":""}" data-a="plat" data-v="${esc(x)}">${x=="All"?"All Platforms":esc(x)}</button>`).join("")}</div><div id="res">${grid(found())}</div></main>`},
  Cart(){const a=S.filter(s=>cart.includes(s.id));return`<main><h3>My Bag (${a.length})</h3>${a.map(s=>`<div class="box"><b>${esc(s.name)}</b><p>₹${s.price}</p><button data-a="cart" data-v="${s.id}">Remove</button></div>`).join("")||'<p class="box">Your bag is empty.</p>'}${a.length?`<div class="box"><b>Total ₹${a.reduce((n,s)=>n+s.price,0)}</b></div><button class="full on" data-a="go" data-v="${cart.join("_")}">PROCEED</button>`:""}</main>`},
  Library(){return`<main><h3>Purchased</h3>${grid(S.filter(s=>me.owned.includes(s.id)))}<h3>Saved</h3>${grid(S.filter(s=>me.saved.includes(s.id)))}</main>`},
- Profile(){const n=[U.first_name,U.last_name].filter(Boolean).join(" ")||"Guest";return`<main style="text-align:center">${U.photo_url?`<img class="ava" src="${esc(U.photo_url)}">`:`<div class="ava">${esc(n[0])}</div>`}<h2>${esc(n)}</h2><p>${U.username?"@"+esc(U.username):""}<br>ID: ${U.id||"-"}</p><div class="box">Purchased: ${me.owned.length} · Saved: ${me.saved.length}</div>
- <button class="full" data-a="tab" data-v="Library">📚 My Library</button><button class="full" data-a="tab" data-v="Cart">🛍 My Bag</button><button class="full" data-a="theme">🌓 Dark / Light</button><button class="full" data-a="lang">🌐 English / हिंदी</button><button class="full" data-a="chat">💬 Open Bot</button></main>`}};
+ Profile(){const n=[U.first_name,U.last_name].filter(Boolean).join(" ")||"Guest",dark=!document.body.classList.contains("light");
+ const row=(a,v,icon,label,end="<em>›</em>")=>`<button data-a="${a}" data-v="${v}">${icon}<span>${label}</span>${end}</button>`;
+ return`<div class="hero">${U.photo_url?`<img class="ava" src="${esc(U.photo_url)}">`:`<div class="ava">${esc(n[0])}</div>`}<div><h2>${esc(n)}</h2><p>${U.username?"@"+esc(U.username):""}</p><p>${U.id?"ID: "+U.id:"Open from the bot to sign in"}</p></div></div>
+ <div class="stats">${[["Library",me.owned.length,"Purchased"],["Library",me.saved.length,"Saved"],["Cart",cart.length,"Cart"]].map(([v,c,l])=>`<button data-a="tab" data-v="${v}">${c}<small>${l}</small></button>`).join("")}</div>
+ <main><p>MY ACTIVITY</p><div class="menu">${row("tab","Library","📚","My Library")}${row("tab","Cart","🛍","My Bag")}${row("tab","Explore","🧭","Explore")}</div>
+ <p>SETTINGS</p><div class="menu">${row("theme","","🌙","Dark Mode",`<i class="sw ${dark?"y":""}"></i>`)}${row("lang","","🌐","Language",`<em>${lang=="en"?"English":"हिंदी"} ›</em>`)}</div>
+ <p>SUPPORT</p><div class="menu">${row("chat","","💬","Open Bot")}</div></main>`}};
 function show(t){tab=t;$("#page").innerHTML=views[t]();
  $("nav").innerHTML=[["Home","⌂"],["Explore","🧭"],["Cart","🛍"],["Library","📚"],["Profile","👤"]].map(([n,i])=>`<button class="${n==t?"on":""}" data-a="tab" data-v="${n}"><i>${i}</i>${n}${n=="Cart"&&cart.length?` (${cart.length})`:""}</button>`).join("");translate()}
-function detail(id){const s=S.find(x=>x.id==id);scrollTo(0,0);$("#page").innerHTML=`<main><p><button data-a="tab" data-v="${tab}">← Back</button></p><div class="c"><img src="/poster/${id}"></div><h2>${esc(s.name)}</h2><p>${esc(s.category)} · ${esc(s.status)} · ${esc(s.language)}</p><div class="box">Episodes: <b>${s.episodes}</b> · Files: <b>${s.files}</b></div><p>${esc(s.about)}</p><h2>₹${s.price}</h2><button class="full" data-a="cart" data-v="${id}" data-d="1">${cart.includes(s.id)?"✓ In Cart (tap to remove)":"Add to Cart"}</button><button class="full on" data-a="go" data-v="${id}">🔒 Buy Now</button></main>`;translate()}
+function detail(id){const s=S.find(x=>x.id==id);scrollTo(0,0);$("#page").innerHTML=`<main><p><button data-a="tab" data-v="${tab}">← Back</button></p><div class="c"><img src="/poster/${id}"></div><h2>${esc(s.name)}</h2><p>${esc(s.platform)} · ${esc(s.category)} · ${esc(s.status)} · ${esc(s.language)}</p><div class="box">Episodes: <b>${s.episodes}</b> · Files: <b>${s.files}</b></div><p>${esc(s.about)}</p><h2>₹${s.price}</h2><button class="full" data-a="cart" data-v="${id}" data-d="1">${cart.includes(s.id)?"✓ In Cart (tap to remove)":"Add to Cart"}</button><button class="full on" data-a="go" data-v="${id}">🔒 Buy Now</button></main>`;translate()}
 function chat(p){if(!bot)return;const u=`https://t.me/${bot}${p?"?start=s_"+p:""}`;if(tg){tg.openTelegramLink(u);tg.close()}else location.href=u}
 document.addEventListener("click",e=>{const el=e.target.closest("[data-a]");if(!el)return;const{a,v,d}=el.dataset;
  if(a=="tab")show(v);if(a=="open")detail(+v);if(a=="go")chat(v);if(a=="chat")chat();
  if(a=="lang"){lang=lang=="en"?"hi":"en";try{localStorage.lang=lang}catch(e){}show(tab)}
- if(a=="theme")document.body.classList.toggle("light");
+ if(a=="theme"){document.body.classList.toggle("light");show(tab)}
+ if(a=="plat"){plat=v;show("Explore")}
  if(a=="cat"){cat=v;show("Explore")}
  if(a=="cart"){const id=+v,y=scrollY;cart=cart.includes(id)?cart.filter(x=>x!=id):[...cart,id];d?detail(id):show(tab);scrollTo(0,y)}});
-document.addEventListener("input",e=>{if(e.target.id!="q")return;q=e.target.value;cat="All";
+document.addEventListener("input",e=>{if(e.target.id!="q")return;q=e.target.value;cat=plat="All";
  if(tab=="Home"){show("Explore");const i=$("#q");i.focus();i.setSelectionRange(q.length,q.length)}else{$("#res").innerHTML=grid(found());translate()}});
 const get=(u,o={})=>fetch(u,{...o,signal:AbortSignal.timeout(15000)}).then(r=>{if(!r.ok)throw r.status;return r.json()});
-let deck=[...document.querySelectorAll(".fan i")],timer;
-const POS=[[0,0,5],[-11,-38,4],[11,38,3],[-20,-70,2],[20,70,1]];
-const place=()=>deck.forEach((c,i)=>{const[r,x,z]=POS[i];c.style.transform=`translateX(${x}px) rotate(${r}deg) scale(${1-Math.abs(x)/500})`;c.style.zIndex=z;c.style.opacity=1});
-function swipe(){const c=deck[0];c.style.transform="translateY(150px) rotate(6deg)";c.style.opacity=0;setTimeout(()=>{deck.push(deck.shift());place()},350)}
-function fill(){const pick=[...S].sort(()=>Math.random()-.5).slice(0,5);if(!pick.length)return Promise.resolve();
- return Promise.all(deck.map((c,i)=>new Promise(done=>{const u="/poster/"+pick[i%pick.length].id,img=new Image();img.onload=()=>{c.style.backgroundImage=`url(${u})`;done()};img.onerror=done;img.src=u})))}
+const deck=[...document.querySelectorAll(".fan i")];let timer,urls=[],next=0,step=0;
+// 0 = दाईं ओर नीचे, 2 = बीच में साफ़, 4 = बाईं ओर नीचे
+const POS=[[130,60,.68],[72,28,.84],[0,0,1],[-72,28,.84],[-130,60,.68]];
+function place(c,slot){const[x,y,z]=POS[slot];c.dataset.s=slot;c.style.transform=`translate(${x}px,${y}px) scale(${z})`;c.style.zIndex=3-Math.abs(slot-2);c.style.filter=slot==2?"none":"brightness(.6)";c.style.opacity=1}
+const image=c=>{c.style.backgroundImage=`url(${urls[next++%urls.length]})`};
+function move(){deck.forEach(c=>{const s=(+c.dataset.s+1)%5;if(s)place(c,s);else{c.style.transition="none";image(c);place(c,0);c.style.opacity=0;c.offsetWidth;c.style.transition="";c.style.opacity=1}})}
+function preload(id){return new Promise(done=>{const u="/poster/"+id,img=new Image();img.onload=()=>{urls.push(u);done()};img.onerror=done;img.src=u})}
+async function fill(){const pick=[...S].sort(()=>Math.random()-.5).slice(0,8);if(!pick.length)return;
+ await Promise.race([Promise.all(pick.map(s=>preload(s.id))),wait(10000)]);if(!urls.length)return;
+ deck.forEach((c,i)=>{image(c);place(c,i)});timer=setInterval(move,900)}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const hide=()=>{clearInterval(timer);const l=$("#load");if(l)l.remove()};
-async function load(){show("Home");place();timer=setInterval(swipe,700);
- try{const d=await get("/api/stories");S=d.stories;bot=d.bot;note="";show(tab);await Promise.race([fill(),wait(4000)]);await wait(2500);hide()}
+async function load(){show("Home");
+ try{const d=await get("/api/stories");S=d.stories;bot=d.bot;note="";show(tab);await fill();await wait(urls.length?4500:800);hide()}
  catch(e){note="Server not reachable ("+esc(e.name||e)+"). Check Render logs, then reopen.";show(tab);hide();return}
  try{me=await get("/api/me",{method:"POST",body:tg?tg.initData:""});show(tab)}catch(e){}}
 load();
