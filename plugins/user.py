@@ -30,13 +30,14 @@ async def card(m, s, uid):
     access = "Full access ✅" if owned else f"Free: episodes 1-{FREE}"
     saved_row = ([B("✅ Saved", callback_data=f"save:{s['_id']}"), B("🗑 Delete", callback_data=f"unsave:{s['_id']}")]
                  if s["_id"] in me.get("saved", []) else [B("💾 Save", callback_data=f"save:{s['_id']}")])
-    buttons = [[B("📤 Send All", callback_data=f"all:{s['_id']}")], saved_row]
+    buttons = [[B("📤 Send All", callback_data=f"all:{s['_id']}"),
+                B("🔢 Select Range", callback_data=f"ranges:{s['_id']}")], saved_row]
     if not owned:
         buttons.append([B(f"🔓 Buy ₹{s['price']}", callback_data=f"buy:{s['_id']}")])
     if URL:
         buttons.append([B("📱 Catalog", web_app=WebAppInfo(url=URL))])
-    await m.reply_photo(s["poster"], caption=f"🎧 **{s['name']}**\n\n📂 Category: {s['category']}\n📌 Status: {s['status']}\n"
-                        f"🔢 Episodes: {len(total)}\n💰 Price: ₹{s['price']}\n\n{s['about'][:500]}\n\n{access}\n"
+    await m.reply_photo(s["poster"], caption=f"🎧 **{s['name']}**\n\n📂 Category: {s['category']}\n🌐 Language: {s.get('language', 'Not set')}\n📌 Status: {s['status']}\n"
+                        f"🔢 Total Episodes: {len(total)}\n💰 Price: ₹{s['price']}\n\n{s['about'][:500]}\n\n{access}\n"
                         + sc("send episode numbers, e.g. 3 or 1-10"), reply_markup=KB(buttons))
 
 @Client.on_message(filters.command("start") & filters.private)
@@ -81,6 +82,29 @@ async def send_all(c, q):
     u = await user(q.from_user.id)
     files = [e async for e in db.episodes.find({"story": sid})]
     await deliver(c, q.message, q.from_user.id, u, sid, files)
+
+@Client.on_callback_query(filters.regex(r"^ranges:"))
+async def ranges(c, q):
+    await q.answer()
+    sid = int(q.data.split(":")[1])
+    last = 0
+    async for e in db.episodes.find({"story": sid}):
+        last = max(last, max(e["numbers"]))
+    if not last:
+        return await q.message.reply(sc("no episodes yet"))
+    size = max(50, (last // 60 // 50 + 1) * 50)
+    b = [B(f"{a}-{min(a + size - 1, last)}", callback_data=f"rng:{sid}:{a}:{min(a + size - 1, last)}")
+         for a in range(1, last + 1, size)]
+    await q.message.reply(sc("choose a range, or type one like 5-20"),
+                          reply_markup=KB([b[i:i + 3] for i in range(0, len(b), 3)]))
+    await db.users.update_one({"_id": q.from_user.id}, {"$set": {"current": sid}}, upsert=True)
+
+@Client.on_callback_query(filters.regex(r"^rng:"))
+async def send_range(c, q):
+    await q.answer()
+    sid, a, z = map(int, q.data.split(":")[1:])
+    files = [e async for e in db.episodes.find({"story": sid, "numbers": {"$in": list(range(a, z + 1))}})]
+    await deliver(c, q.message, q.from_user.id, await user(q.from_user.id), sid, files)
 
 async def remove_later(msg, minutes):
     await asyncio.sleep(minutes * 60)

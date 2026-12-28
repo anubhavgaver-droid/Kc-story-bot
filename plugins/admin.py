@@ -10,7 +10,7 @@ form, upload = {}, {}
 KEY = re.compile(r"(?:\bep(?:isode)?|एपिसोड)[\s._#-]*(\d+)(?:\s*(?:-|&|,|और)\s*(\d+))?", re.I)
 FIRST = re.compile(r"^\s*(\d+)(?:\s*(?:-|&|,|और)\s*(\d+))?")
 STEPS = {"name": "now send story name", "status": "send status: ongoing or completed",
-         "category": "now send your category name", "price": "send price in rupees",
+         "category": "now send your category name", "language": "send story language", "price": "send price in rupees",
          "about": "send story description", "poster": "send story poster photo"}
 
 async def is_db(_, __, m):
@@ -61,8 +61,12 @@ async def control(c, m):
     if not job:
         return
     status = await m.reply("⏳ " + sc("processing, please wait"))
+    result = await scan(c, cid, job["story"], list(range(job["start"] + 1, m.id)))
+    await status.edit_text(result)
+
+async def scan(c, cid, sid, ids, replace=False):
     # चैनल से start और done के बीच का हर मैसेज दोबारा पढ़ो, ताकि कोई फ़ाइल न छूटे
-    ids, messages = list(range(job["start"] + 1, m.id)), []
+    messages = []
     for i in range(0, len(ids), 200):
         while True:
             try:
@@ -72,7 +76,8 @@ async def control(c, m):
                 await asyncio.sleep(f.value)
         await asyncio.sleep(1)
     used, known = set(), set()
-    async for e in db.episodes.find({"story": job["story"]}):
+    old = await db.episodes.count_documents({"story": sid})
+    async for e in db.episodes.find({"story": 0 if replace else sid}):
         used.update(e["numbers"])
         known.add(e.get("uid"))
     nxt, saved, same, repeated, total = max(used, default=0) + 1, [], 0, set(), 0
@@ -97,14 +102,18 @@ async def control(c, m):
         nxt = nums[-1] + 1
         repeated.update(used & set(nums))
         used.update(nums)
-        saved.append({"story": job["story"], "numbers": nums, "file_id": media.file_id,
+        saved.append({"story": sid, "numbers": nums, "file_id": media.file_id,
                       "uid": media.file_unique_id,
                       "title": next((t for t in texts if t), f"Episode {nums[0]}")})
+    if replace:
+        if not saved or len(saved) < old:
+            return f"❌ Only {len(saved)} files in this range, but {old} are saved. Nothing changed."
+        await db.episodes.delete_many({"story": sid})
     if saved:
         await db.episodes.insert_many(saved)
     gap = sorted(set(range(1, max(used, default=0) + 1)) - used)
-    await log(c, f"📤 Story {job['story']}: {len(saved)} files added")
-    await status.edit_text(
+    await log(c, f"📤 Story {sid}: {len(saved)} files saved")
+    return (
         f"✅ Files found: {total}\nSaved: {len(saved)}\nSame file again: {same}\n"
         f"Total episodes: {len(used)}\nRepeated numbers (still saved): {len(repeated)} {sorted(repeated)[:20]}\n"
         f"Missing numbers: {len(gap)} {gap[:30]}")

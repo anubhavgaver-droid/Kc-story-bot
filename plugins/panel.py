@@ -1,11 +1,12 @@
+import re
 from pyrogram import Client, filters
 from pyrogram.types import InlineKeyboardMarkup as KB, InlineKeyboardButton as B
 from config import ADMINS, sc
 from db import db, settings, set_value, log
-from plugins.admin import form, STEPS
+from plugins.admin import form, STEPS, scan
 
 admin = filters.private & filters.user(ADMINS)
-want = {}
+want, rf = {}, {}
 ASK = {
     "upi": "now send your upi id", "email": "now send the gmail address that receives payment alerts",
     "apppass": "now send the 16 letter gmail app password",
@@ -32,7 +33,8 @@ async def menu(page):
         info += "\napp password: " + ("saved" if s.get("apppass") else "not set")
     elif page == "story":
         rows = [[b("add story", "new"), b("story list", "list")],
-                [b("delete story", "s:delstory"), b("unlock for user", "s:grant")]]
+                [b("delete story", "s:delstory"), b("unlock for user", "s:grant")],
+                [b("🔄 refresh story", "refresh")]]
         info = sc("story settings")
     elif page == "bot":
         rows = [[b(f"protection: {on('protect')}", "t:protect"), b("auto delete", "s:delete")],
@@ -58,7 +60,11 @@ async def press(_, q):
     uid, arg = q.from_user.id, arg[0] if arg else ""
     want.pop(uid, None)
     form.pop(uid, None)
+    rf.pop(uid, None)
     await q.answer()
+    if action == "refresh":
+        rf[uid] = []
+        return await q.message.reply(sc("send the story id"), reply_markup=KB([[b("cancel", "p:home")]]))
     if action == "s":
         want[uid] = arg
         await q.message.reply(sc(ASK[arg]), reply_markup=KB([[b("cancel", "p:home")]]))
@@ -120,4 +126,39 @@ async def receive(c, m):
         await m.reply(sc("saved successfully"), quote=False, reply_markup=KB([[b("admin panel", "p:home")]]))
     except Exception as e:
         await m.reply(sc("invalid value, please send it again") + f"\n({type(e).__name__})", quote=False)
+    m.stop_propagation()
+
+async def refreshing(_, __, m):
+    return bool(m.from_user and m.from_user.id in rf and not (m.text or "").startswith("/"))
+
+@Client.on_message(admin & filters.create(refreshing), group=-4)
+async def refresh(c, m):
+    uid = m.from_user.id
+    data, text = rf[uid], (m.text or "").strip()
+    link = re.search(r"t\.me/c/(\d+)/(?:\d+/)?(\d+)", text)
+    if not data:
+        if text.isdigit() and await db.stories.find_one({"_id": int(text)}):
+            data.append(int(text))
+            await m.reply(sc("forward the first file of this story from the database channel, or send its link"))
+        else:
+            await m.reply(sc("story not found, send a valid story id"))
+    else:
+        if m.forward_from_chat:
+            point = (m.forward_from_chat.id, m.forward_from_message_id)
+        else:
+            point = (int("-100" + link[1]), int(link[2])) if link else None
+        if not point or point[0] not in (await settings())["channels"]:
+            await m.reply(sc("this is not from your database channel, try again"))
+        else:
+            data.append(point)
+            if len(data) == 2:
+                await m.reply(sc("now forward the last file, or send its link"))
+            else:
+                sid, (cid, first), (cid2, last) = rf.pop(uid)
+                if cid != cid2:
+                    await m.reply(sc("both files must be from the same channel"))
+                else:
+                    status = await m.reply("⏳ " + sc("refreshing, please wait"))
+                    ids = list(range(min(first, last), max(first, last) + 1))
+                    await status.edit_text(await scan(c, cid, sid, ids, replace=True))
     m.stop_propagation()
