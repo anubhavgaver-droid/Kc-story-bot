@@ -1,4 +1,5 @@
-import re
+import asyncio, re
+from pyrogram.errors import FloodWait
 from pyrogram import Client, filters
 from pyrogram.types import InlineKeyboardMarkup as KB, InlineKeyboardButton as B
 from config import ADMINS, sc
@@ -6,6 +7,8 @@ from db import db, settings, next_id, log
 
 admin = filters.private & filters.user(ADMINS)
 form, upload = {}, {}
+KEY = re.compile(r"(?:\bep(?:isode)?|एपिसोड)[\s._#-]*(\d+)(?:\s*(?:-|&|,|और)\s*(\d+))?", re.I)
+FIRST = re.compile(r"^\s*(\d+)(?:\s*(?:-|&|,|और)\s*(\d+))?")
 STEPS = {"name": "now send story name", "status": "send status: ongoing or completed",
          "category": "now send your category name", "price": "send price in rupees",
          "about": "send story description", "poster": "send story poster photo"}
@@ -42,13 +45,8 @@ async def answers(_, m):
                           + f"\n\n`{data['name']}`\nfiles...\n`done`")
     m.stop_propagation()
 
-@Client.on_message(filters.channel & db_channel & (filters.audio | filters.document | filters.video | filters.voice))
-async def collect(_, m):
-    if m.chat.id in upload:
-        upload[m.chat.id]["files"].append(m)
-
 @Client.on_message(filters.channel & db_channel & filters.text)
-async def control(_, m):
+async def control(c, m):
     cid, text = m.chat.id, m.text.strip()
     if text.lower() == "cancel":
         upload.pop(cid, None)
@@ -56,36 +54,57 @@ async def control(_, m):
     if text.lower() != "done":
         s = await db.stories.find_one({"name": {"$regex": f"^{re.escape(text)}$", "$options": "i"}})
         if s:
-            upload[cid] = {"story": s["_id"], "files": []}
-            await m.reply(sc("send files, then type done"))
+            upload[cid] = {"story": s["_id"], "start": m.id}
+            await m.reply(sc("send all files, wait until they finish uploading, then type done"))
         return
     job = upload.pop(cid, None)
     if not job:
         return
-    used = set()
+    status = await m.reply("⏳ " + sc("processing, please wait"))
+    # चैनल से start और done के बीच का हर मैसेज दोबारा पढ़ो, ताकि कोई फ़ाइल न छूटे
+    ids, messages = list(range(job["start"] + 1, m.id)), []
+    for i in range(0, len(ids), 200):
+        while True:
+            try:
+                messages += await c.get_messages(cid, ids[i:i + 200])
+                break
+            except FloodWait as f:
+                await asyncio.sleep(f.value)
+        await asyncio.sleep(1)
+    used, known = set(), set()
     async for e in db.episodes.find({"story": job["story"]}):
         used.update(e["numbers"])
-    nxt, saved, skipped = max(used, default=0) + 1, [], 0
-    for f in sorted(job["files"], key=lambda x: x.id):
+        known.add(e.get("uid"))
+    nxt, saved, same, repeated, total = max(used, default=0) + 1, [], 0, set(), 0
+    for f in sorted(messages, key=lambda x: x.id):
         media = f.audio or f.document or f.video or f.voice
+        if not media:
+            continue
+        total += 1
+        if media.file_unique_id in known:
+            same += 1
+            continue
+        known.add(media.file_unique_id)
         texts = [getattr(media, "title", None), getattr(media, "file_name", None), f.caption]
         nums = []
-        for t in texts:
-            x = re.search(r"(?:\bep(?:isode)?|एपिसोड|^)[\s.#]*(\d+)(?:\s*(?:-|&|,|और)\s*(\d+))?", t or "", re.I)
-            if x:
-                a, b = int(x[1]), int(x[2] or x[1])
-                nums = list(range(a, (b if a <= b <= a + 5 else a) + 1))
-                break
+        for pattern in (KEY, FIRST):
+            for t in texts:
+                x = pattern.search(t or "")
+                if x and not nums:
+                    a, b = int(x[1]), int(x[2] or x[1])
+                    nums = list(range(a, (b if a <= b <= a + 5 else a) + 1))
         nums = nums or [nxt]
         nxt = nums[-1] + 1
-        if used & set(nums):
-            skipped += 1
-            continue
+        repeated.update(used & set(nums))
         used.update(nums)
         saved.append({"story": job["story"], "numbers": nums, "file_id": media.file_id,
+                      "uid": media.file_unique_id,
                       "title": next((t for t in texts if t), f"Episode {nums[0]}")})
     if saved:
         await db.episodes.insert_many(saved)
-    gap = sorted(set(range(1, max(used, default=0) + 1)) - used)[:20]
-    await log(_, f"📤 Story {job['story']}: {len(saved)} files added")
-    await m.reply(f"✅ Saved: {len(saved)}\nDuplicate: {skipped}\nMissing: {gap or 'none'}")
+    gap = sorted(set(range(1, max(used, default=0) + 1)) - used)
+    await log(c, f"📤 Story {job['story']}: {len(saved)} files added")
+    await status.edit_text(
+        f"✅ Files found: {total}\nSaved: {len(saved)}\nSame file again: {same}\n"
+        f"Total episodes: {len(used)}\nRepeated numbers (still saved): {len(repeated)} {sorted(repeated)[:20]}\n"
+        f"Missing numbers: {len(gap)} {gap[:30]}")

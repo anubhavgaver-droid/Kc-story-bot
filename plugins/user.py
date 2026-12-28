@@ -22,14 +22,22 @@ async def joined(c, m):
 
 async def card(m, s, uid):
     await db.users.update_one({"_id": uid}, {"$set": {"current": s["_id"]}}, upsert=True)
-    owned = s["_id"] in (await user(uid)).get("owned", [])
-    access = "Full access" if owned else f"Episodes 1-{FREE} free. Full story ₹{s['price']}"
-    buttons = [[B("💾 Save", callback_data=f"save:{s['_id']}")]]
+    me = await user(uid)
+    owned = s["_id"] in me.get("owned", [])
+    total = set()
+    async for e in db.episodes.find({"story": s["_id"]}):
+        total.update(e["numbers"])
+    access = "Full access ✅" if owned else f"Free: episodes 1-{FREE}"
+    saved_row = ([B("✅ Saved", callback_data=f"save:{s['_id']}"), B("🗑 Delete", callback_data=f"unsave:{s['_id']}")]
+                 if s["_id"] in me.get("saved", []) else [B("💾 Save", callback_data=f"save:{s['_id']}")])
+    buttons = [[B("📤 Send All", callback_data=f"all:{s['_id']}")], saved_row]
     if not owned:
         buttons.append([B(f"🔓 Buy ₹{s['price']}", callback_data=f"buy:{s['_id']}")])
-    await m.reply_photo(s["poster"], caption=f"**{s['name']}**\n{s['category']} • {s['status']}\n\n"
-                        f"{s['about'][:600]}\n\n{access}\n" + sc("send episode numbers, e.g. 3 or 1-10"),
-                        reply_markup=KB(buttons))
+    if URL:
+        buttons.append([B("📱 Catalog", web_app=WebAppInfo(url=URL))])
+    await m.reply_photo(s["poster"], caption=f"🎧 **{s['name']}**\n\n📂 Category: {s['category']}\n📌 Status: {s['status']}\n"
+                        f"🔢 Episodes: {len(total)}\n💰 Price: ₹{s['price']}\n\n{s['about'][:500]}\n\n{access}\n"
+                        + sc("send episode numbers, e.g. 3 or 1-10"), reply_markup=KB(buttons))
 
 @Client.on_message(filters.command("start") & filters.private)
 async def start(c, m):
@@ -59,11 +67,20 @@ async def halt(_, m):
     stop.add(m.from_user.id)
     await m.reply(sc("stopping"))
 
-@Client.on_callback_query(filters.regex(r"^save:"))
+@Client.on_callback_query(filters.regex(r"^(save|unsave):"))
 async def buttons(c, q):
+    action, sid = q.data.split(":")
+    op = "$addToSet" if action == "save" else "$pull"
+    await db.users.update_one({"_id": q.from_user.id}, {op: {"saved": int(sid)}}, upsert=True)
+    await q.answer("Saved ✅" if action == "save" else "Removed from saved")
+
+@Client.on_callback_query(filters.regex(r"^all:"))
+async def send_all(c, q):
+    await q.answer()
     sid = int(q.data.split(":")[1])
-    await db.users.update_one({"_id": q.from_user.id}, {"$addToSet": {"saved": sid}}, upsert=True)
-    await q.answer("Saved")
+    u = await user(q.from_user.id)
+    files = [e async for e in db.episodes.find({"story": sid})]
+    await deliver(c, q.message, q.from_user.id, u, sid, files)
 
 async def remove_later(msg, minutes):
     await asyncio.sleep(minutes * 60)
@@ -92,6 +109,11 @@ async def text(c, m):
     for a, b in re.findall(r"(\d+)(?:\s*-\s*(\d+))?", t):
         wanted.update(range(int(a), min(int(b or a), int(a) + 2000) + 1))
     files = [e async for e in db.episodes.find({"story": sid, "numbers": {"$in": list(wanted)}})]
+    await deliver(c, m, uid, u, sid, files)
+
+async def deliver(c, m, uid, u, sid, files):
+    if uid in busy:
+        return await m.reply(sc("please wait, or send /stop"))
     files.sort(key=lambda e: e["numbers"][0])
     if sid not in u.get("owned", []):
         locked = [e for e in files if e["numbers"][-1] > FREE]
