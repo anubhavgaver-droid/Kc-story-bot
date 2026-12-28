@@ -18,12 +18,14 @@ async def home(_):
 async def stories(_):
     out = []
     async for s in db.stories.find().sort("_id", -1):
-        count = set()
+        count, files = set(), 0
         async for e in db.episodes.find({"story": s["_id"]}):
             count.update(e["numbers"])
+            files += 1
+        sales = await db.users.count_documents({"owned": s["_id"]})
         out.append({"id": s["_id"], "name": s["name"], "status": s["status"],
                     "category": s["category"], "price": s["price"],
-                    "about": s["about"], "episodes": len(count)})
+                    "about": s["about"], "episodes": len(count), "files": files, "sales": sales})
     return web.json_response({"bot": app.me.username, "stories": out})
 
 @routes.get(r"/poster/{id:\d+}")
