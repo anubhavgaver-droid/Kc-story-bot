@@ -1,0 +1,43 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+body{margin:0;background:#0b0b0f;color:#fff;font-family:system-ui;padding:12px 12px 80px}
+input{width:100%;box-sizing:border-box;padding:12px;border-radius:14px;border:1px solid #333;background:#15151b;color:#fff}
+.chips,.row{display:flex;gap:10px;overflow-x:auto;margin:10px 0}
+button{border:0;border-radius:12px;padding:10px 14px;background:#fff;color:#000;font-weight:700}
+.chips button{background:#222;color:#fff;white-space:nowrap}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.card img,.row img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:14px}
+.row div{min-width:130px}p{margin:4px 0;color:#bbb}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#15151b}nav button{flex:1;background:none;color:#fff;border-radius:0;padding:16px 0}
+#load{position:fixed;inset:0;background:#0b0b0f;display:grid;place-content:center;text-align:center;z-index:9}
+#load i{margin:20px auto;width:40px;height:40px;border:4px solid #333;border-top-color:#ffb020;border-radius:50%;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(360deg)}}
+</style>
+<div id="load"><h1>Welcome to<br>KC Story Seller</h1><i></i></div>
+<div id="page"></div>
+<nav></nav>
+<script>
+const tg=Telegram.WebApp;tg.expand();
+let S=[],bot="",me={owned:[],saved:[]},cart=[],tab="Home",cat="All",q="";
+const $=s=>document.querySelector(s),esc=t=>String(t).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt()+";");
+const card=s=>`<div class="card" onclick="open_(${s.id})"><img src="/poster/${s.id}"><b>${esc(s.name)}</b><p>₹${s.price} · ${esc(s.status)}</p></div>`;
+const grid=a=>`<div class="grid">${a.map(card).join("")||"<p>Nothing here yet</p>"}</div>`;
+function list(){return S.filter(s=>(cat=="All"||s.category==cat)&&s.name.toLowerCase().includes(q))}
+function show(t){tab=t;let h="";
+ if(t=="Home")h=`<h3>Latest</h3><div class="row">${S.slice(0,8).map(card).join("")}</div><h3>All Stories</h3>${grid(S)}`;
+ if(t=="Explore"){const c=["All",...new Set(S.map(s=>s.category))];
+  h=`<input placeholder="Search stories" oninput="q=this.value.toLowerCase();$('#res').innerHTML=grid(list())"><div class="chips">${c.map((x,i)=>`<button data-i="${i}">${esc(x)}</button>`).join("")}</div><div id="res"></div>`;
+  $("#page").innerHTML=h;q="";$("#res").innerHTML=grid(list());
+  document.querySelectorAll(".chips button").forEach(b=>b.onclick=()=>{cat=c[b.dataset.i];$("#res").innerHTML=grid(list())});return}
+ if(t=="Cart"){const a=S.filter(s=>cart.includes(s.id));
+  h=`<h3>My Cart</h3>${grid(a)}<h3>Total ₹${a.reduce((n,s)=>n+s.price,0)}</h3>${a.length?'<button onclick="go(cart.join(\'_\'))">Proceed in bot</button> <button onclick="cart=[];show(\'Cart\')">Clear</button>':""}`}
+ if(t=="Library")h=`<h3>Purchased</h3>${grid(S.filter(s=>me.owned.includes(s.id)))}<h3>Saved</h3>${grid(S.filter(s=>me.saved.includes(s.id)))}`;
+ if(t=="Profile"){const u=tg.initDataUnsafe.user||{};h=`<h3>${esc(u.first_name||"Guest")}</h3><p>ID: ${u.id||"-"}</p><p>Purchased: ${me.owned.length} · Saved: ${me.saved.length}</p>`}
+ $("#page").innerHTML=h}
+function open_(id){const s=S.find(x=>x.id==id);scrollTo(0,0);
+ $("#page").innerHTML=`<button onclick="show(tab)">← Back</button><div class="card"><img src="/poster/${id}"></div><h2>${esc(s.name)}</h2><p>${esc(s.category)} · ${esc(s.status)} · ${s.episodes} episodes</p><p>${esc(s.about)}</p><h3>₹${s.price}</h3><button onclick="if(!cart.includes(${id}))cart.push(${id});show('Cart')">Add to Cart</button> <button onclick="go(${id})">Open in bot</button>`}
+function go(p){tg.openTelegramLink(`https://t.me/${bot}?start=s_${p}`);tg.close()}
+$("nav").innerHTML=["Home","Explore","Cart","Library","Profile"].map(t=>`<button onclick="show('${t}')">${t}</button>`).join("");
+(async()=>{try{const d=await(await fetch("/api/stories")).json();S=d.stories;bot=d.bot;
+ const r=await fetch("/api/me",{method:"POST",body:tg.initData});if(r.ok)me=await r.json();show("Home")}
+ catch(e){$("#page").textContent="Could not load. Please reopen."}$("#load").remove()})();
+</script>
