@@ -1,43 +1,71 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-body{margin:0;background:#0b0b0f;color:#fff;font-family:system-ui;padding:12px 12px 80px}
-input{width:100%;box-sizing:border-box;padding:12px;border-radius:14px;border:1px solid #333;background:#15151b;color:#fff}
-.chips,.row{display:flex;gap:10px;overflow-x:auto;margin:10px 0}
-button{border:0;border-radius:12px;padding:10px 14px;background:#fff;color:#000;font-weight:700}
-.chips button{background:#222;color:#fff;white-space:nowrap}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.card img,.row img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:14px}
-.row div{min-width:130px}p{margin:4px 0;color:#bbb}
-nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#15151b}nav button{flex:1;background:none;color:#fff;border-radius:0;padding:16px 0}
-#load{position:fixed;inset:0;background:#0b0b0f;display:grid;place-content:center;text-align:center;z-index:9}
-#load i{margin:20px auto;width:40px;height:40px;border:4px solid #333;border-top-color:#ffb020;border-radius:50%;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(360deg)}}
+:root{--bg:#000;--card:#141417;--fg:#fff;--mut:#99a;--acc:#ff3f6c}
+.light{--bg:#f6f6f8;--card:#fff;--fg:#111;--mut:#667}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui;padding:0 0 90px}
+header{background:linear-gradient(#14392c,#0d241c);color:#fff;padding:14px;border-radius:0 0 22px 22px}
+.top{display:flex;gap:10px}input{flex:1;min-width:0;padding:13px;border-radius:14px;border:1px solid #333;background:#000;color:#fff}
+button{border:0;border-radius:12px;padding:12px;font-weight:700;background:var(--fg);color:var(--bg)}
+main{padding:0 14px}h3{letter-spacing:3px}
+.row{display:flex;gap:14px;overflow-x:auto}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.row>.c{flex:0 0 44%}.c img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;background:var(--card)}
+.c b,.c small{display:block;margin:4px 0}.c button{width:100%}small,p{color:var(--mut)}
+.rank{flex:0 0 46%;display:flex;align-items:flex-end}.rank span{font-size:100px;font-weight:900;color:#000;-webkit-text-stroke:2px #888;margin-right:-10px}
+.rank img{width:70%;aspect-ratio:1;object-fit:cover;border-radius:12px;position:relative}
+.ban{display:block;width:100%;margin-top:18px;background:linear-gradient(90deg,#b31217,#ff4b2b);color:#fff;padding:18px}
+.box{background:var(--card);border-radius:16px;padding:14px;margin:10px 0}.full{width:100%;margin:6px 0}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:12px 0}.chips button{background:var(--card);color:var(--fg);white-space:nowrap}
+.on,.chips .on{background:var(--acc);color:#fff}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;color:var(--mut);font-size:12px;padding:10px 0}nav button.on{background:none;color:var(--acc)}nav i{display:block;font:22px system-ui}
+.ava{width:90px;height:90px;border-radius:50%;display:grid;place-items:center;font-size:38px;background:var(--acc);color:#fff;margin:20px auto;object-fit:cover}
+#load{position:fixed;inset:0;background:#0b0b0f;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9}
+.fan{position:relative;width:150px;height:200px;margin-bottom:40px}.fan i{position:absolute;inset:0;border-radius:18px;transform-origin:50% 120%;animation:f 1.6s ease-in-out infinite alternate}
+.fan i:nth-child(1){background:linear-gradient(#247,#012);--r:-18deg}.fan i:nth-child(2){background:linear-gradient(#742,#200);--r:18deg}.fan i:nth-child(3){background:linear-gradient(var(--acc),#402);--r:0deg}
+@keyframes f{from{transform:rotate(0)}to{transform:rotate(var(--r))}}
+.spin{width:36px;height:36px;border:4px solid #333;border-top-color:#fff;border-radius:50%;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(360deg)}}
 </style>
-<div id="load"><h1>Welcome to<br>KC Story Seller</h1><i></i></div>
-<div id="page"></div>
-<nav></nav>
+<div id="load"><div class="fan"><i></i><i></i><i></i></div><h2>WELCOME TO<br>KC STORY SELLER</h2><p>Stories delivered to your chat</p><div class="spin"></div></div>
+<div id="page"></div><nav></nav>
 <script>
-const tg=Telegram.WebApp;tg.expand();
-let S=[],bot="",me={owned:[],saved:[]},cart=[],tab="Home",cat="All",q="";
-const $=s=>document.querySelector(s),esc=t=>String(t).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt()+";");
-const card=s=>`<div class="card" onclick="open_(${s.id})"><img src="/poster/${s.id}"><b>${esc(s.name)}</b><p>₹${s.price} · ${esc(s.status)}</p></div>`;
-const grid=a=>`<div class="grid">${a.map(card).join("")||"<p>Nothing here yet</p>"}</div>`;
-function list(){return S.filter(s=>(cat=="All"||s.category==cat)&&s.name.toLowerCase().includes(q))}
-function show(t){tab=t;let h="";
- if(t=="Home")h=`<h3>Latest</h3><div class="row">${S.slice(0,8).map(card).join("")}</div><h3>All Stories</h3>${grid(S)}`;
- if(t=="Explore"){const c=["All",...new Set(S.map(s=>s.category))];
-  h=`<input placeholder="Search stories" oninput="q=this.value.toLowerCase();$('#res').innerHTML=grid(list())"><div class="chips">${c.map((x,i)=>`<button data-i="${i}">${esc(x)}</button>`).join("")}</div><div id="res"></div>`;
-  $("#page").innerHTML=h;q="";$("#res").innerHTML=grid(list());
-  document.querySelectorAll(".chips button").forEach(b=>b.onclick=()=>{cat=c[b.dataset.i];$("#res").innerHTML=grid(list())});return}
- if(t=="Cart"){const a=S.filter(s=>cart.includes(s.id));
-  h=`<h3>My Cart</h3>${grid(a)}<h3>Total ₹${a.reduce((n,s)=>n+s.price,0)}</h3>${a.length?'<button onclick="go(cart.join(\'_\'))">Proceed in bot</button> <button onclick="cart=[];show(\'Cart\')">Clear</button>':""}`}
- if(t=="Library")h=`<h3>Purchased</h3>${grid(S.filter(s=>me.owned.includes(s.id)))}<h3>Saved</h3>${grid(S.filter(s=>me.saved.includes(s.id)))}`;
- if(t=="Profile"){const u=tg.initDataUnsafe.user||{};h=`<h3>${esc(u.first_name||"Guest")}</h3><p>ID: ${u.id||"-"}</p><p>Purchased: ${me.owned.length} · Saved: ${me.saved.length}</p>`}
- $("#page").innerHTML=h}
-function open_(id){const s=S.find(x=>x.id==id);scrollTo(0,0);
- $("#page").innerHTML=`<button onclick="show(tab)">← Back</button><div class="card"><img src="/poster/${id}"></div><h2>${esc(s.name)}</h2><p>${esc(s.category)} · ${esc(s.status)} · ${s.episodes} episodes</p><p>${esc(s.about)}</p><h3>₹${s.price}</h3><button onclick="if(!cart.includes(${id}))cart.push(${id});show('Cart')">Add to Cart</button> <button onclick="go(${id})">Open in bot</button>`}
-function go(p){tg.openTelegramLink(`https://t.me/${bot}?start=s_${p}`);tg.close()}
-$("nav").innerHTML=["Home","Explore","Cart","Library","Profile"].map(t=>`<button onclick="show('${t}')">${t}</button>`).join("");
-(async()=>{try{const d=await(await fetch("/api/stories")).json();S=d.stories;bot=d.bot;
- const r=await fetch("/api/me",{method:"POST",body:tg.initData});if(r.ok)me=await r.json();show("Home")}
- catch(e){$("#page").textContent="Could not load. Please reopen."}$("#load").remove()})();
+const tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand()}
+const U=(tg&&tg.initDataUnsafe.user)||{},$=s=>document.querySelector(s);
+let S=[],bot="",me={owned:[],saved:[]},cart=[],tab="Home",cat="All",q="",note="Loading stories...";
+let lang="en";try{lang=localStorage.lang||"en"}catch(e){}
+const HI={"Search stories":"कहानी खोजें","Popular":"लोकप्रिय","Trending Now":"अभी ट्रेंडिंग","BROWSE ALL CATEGORIES ›":"सभी कैटेगरी देखें ›","⭐ New stories added regularly":"⭐ नई कहानियाँ जुड़ती रहती हैं","Add to Cart 🛍":"कार्ट में डालें 🛍","Add to Cart":"कार्ट में डालें","✓ In Cart":"✓ कार्ट में है","Remove":"हटाएँ","Your bag is empty.":"आपका बैग खाली है।","PROCEED":"आगे बढ़ें","Purchased":"खरीदी हुई","Saved":"सेव की हुई","📚 My Library":"📚 मेरी लाइब्रेरी","🛍 My Bag":"🛍 मेरा बैग","🌓 Dark / Light":"🌓 डार्क / लाइट","💬 Open Bot":"💬 बॉट खोलें","🔒 Buy Now":"🔒 अभी खरीदें","← Back":"← वापस","Home":"होम","Explore":"खोजें","Cart":"कार्ट","Library":"लाइब्रेरी","Profile":"प्रोफाइल","No stories here yet.":"अभी कोई कहानी नहीं है।"};
+function translate(){if(lang!="hi")return;const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){const t=n.nodeValue.trim();if(HI[t])n.nodeValue=n.nodeValue.replace(t,HI[t])}document.querySelectorAll("input").forEach(i=>i.placeholder=HI["Search stories"])}
+const langBtn=()=>`<button data-a="lang">${lang=="en"?"हिं":"EN"}</button>`;
+const esc=t=>String(t).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt()+";");
+const add=s=>`<button data-a="cart" data-v="${s.id}">${cart.includes(s.id)?"✓ In Cart":"Add to Cart 🛍"}</button>`;
+const card=s=>`<div class="c"><img loading="lazy" src="/poster/${s.id}" data-a="open" data-v="${s.id}"><b>${esc(s.name)}</b><small>${esc(s.category)} · ${s.episodes} eps</small><b>₹${s.price}</b>${add(s)}</div>`;
+const grid=a=>a.length?`<div class="grid">${a.map(card).join("")}</div>`:`<p class="box">${note||"No stories here yet."}</p>`;
+const found=()=>S.filter(s=>(cat=="All"||s.category==cat)&&s.name.toLowerCase().includes(q.toLowerCase()));
+const views={
+ Home(){return`<header><div class="top"><input id="q" placeholder="Search stories"><button data-a="theme">☀</button>${langBtn()}</div><p style="color:#fff">⭐ New stories added regularly</p></header><main>
+ <h3>Popular</h3><div class="row">${[...S].sort((a,b)=>b.sales-a.sales).slice(0,3).map((s,i)=>`<div class="rank" data-a="open" data-v="${s.id}"><span>${i+1}</span><img src="/poster/${s.id}"></div>`).join("")}</div>
+ <button class="ban" data-a="tab" data-v="Explore">BROWSE ALL CATEGORIES ›</button><h3>Trending Now</h3>${grid(S)}</main>`},
+ Explore(){const c=["All",...new Set(S.map(s=>s.category))];return`<header><input id="q" style="width:100%" placeholder="Search stories" value="${esc(q)}"></header><main><div class="chips">${c.map(x=>`<button class="${x==cat?"on":""}" data-a="cat" data-v="${esc(x)}">${esc(x)}</button>`).join("")}</div><div id="res">${grid(found())}</div></main>`},
+ Cart(){const a=S.filter(s=>cart.includes(s.id));return`<main><h3>My Bag (${a.length})</h3>${a.map(s=>`<div class="box"><b>${esc(s.name)}</b><p>₹${s.price}</p><button data-a="cart" data-v="${s.id}">Remove</button></div>`).join("")||'<p class="box">Your bag is empty.</p>'}${a.length?`<div class="box"><b>Total ₹${a.reduce((n,s)=>n+s.price,0)}</b></div><button class="full on" data-a="go" data-v="${cart.join("_")}">PROCEED</button>`:""}</main>`},
+ Library(){return`<main><h3>Purchased</h3>${grid(S.filter(s=>me.owned.includes(s.id)))}<h3>Saved</h3>${grid(S.filter(s=>me.saved.includes(s.id)))}</main>`},
+ Profile(){const n=[U.first_name,U.last_name].filter(Boolean).join(" ")||"Guest";return`<main style="text-align:center">${U.photo_url?`<img class="ava" src="${esc(U.photo_url)}">`:`<div class="ava">${esc(n[0])}</div>`}<h2>${esc(n)}</h2><p>${U.username?"@"+esc(U.username):""}<br>ID: ${U.id||"-"}</p><div class="box">Purchased: ${me.owned.length} · Saved: ${me.saved.length}</div>
+ <button class="full" data-a="tab" data-v="Library">📚 My Library</button><button class="full" data-a="tab" data-v="Cart">🛍 My Bag</button><button class="full" data-a="theme">🌓 Dark / Light</button><button class="full" data-a="lang">🌐 English / हिंदी</button><button class="full" data-a="chat">💬 Open Bot</button></main>`}};
+function show(t){tab=t;$("#page").innerHTML=views[t]();
+ $("nav").innerHTML=[["Home","⌂"],["Explore","🧭"],["Cart","🛍"],["Library","📚"],["Profile","👤"]].map(([n,i])=>`<button class="${n==t?"on":""}" data-a="tab" data-v="${n}"><i>${i}</i>${n}${n=="Cart"&&cart.length?` (${cart.length})`:""}</button>`).join("");translate()}
+function detail(id){const s=S.find(x=>x.id==id);scrollTo(0,0);$("#page").innerHTML=`<main><p><button data-a="tab" data-v="${tab}">← Back</button></p><div class="c"><img src="/poster/${id}"></div><h2>${esc(s.name)}</h2><p>${esc(s.category)} · ${esc(s.status)}</p><div class="box">Episodes: <b>${s.episodes}</b> · Files: <b>${s.files}</b></div><p>${esc(s.about)}</p><h2>₹${s.price}</h2><button class="full" data-a="cart" data-v="${id}" data-d="1">${cart.includes(s.id)?"✓ In Cart (tap to remove)":"Add to Cart"}</button><button class="full on" data-a="go" data-v="${id}">🔒 Buy Now</button></main>`;translate()}
+function chat(p){if(!bot)return;const u=`https://t.me/${bot}${p?"?start=s_"+p:""}`;if(tg){tg.openTelegramLink(u);tg.close()}else location.href=u}
+document.addEventListener("click",e=>{const el=e.target.closest("[data-a]");if(!el)return;const{a,v,d}=el.dataset;
+ if(a=="tab")show(v);if(a=="open")detail(+v);if(a=="go")chat(v);if(a=="chat")chat();
+ if(a=="lang"){lang=lang=="en"?"hi":"en";try{localStorage.lang=lang}catch(e){}show(tab)}
+ if(a=="theme")document.body.classList.toggle("light");
+ if(a=="cat"){cat=v;show("Explore")}
+ if(a=="cart"){const id=+v,y=scrollY;cart=cart.includes(id)?cart.filter(x=>x!=id):[...cart,id];d?detail(id):show(tab);scrollTo(0,y)}});
+document.addEventListener("input",e=>{if(e.target.id!="q")return;q=e.target.value;cat="All";
+ if(tab=="Home"){show("Explore");const i=$("#q");i.focus();i.setSelectionRange(q.length,q.length)}else{$("#res").innerHTML=grid(found());translate()}});
+const get=(u,o={})=>fetch(u,{...o,signal:AbortSignal.timeout(15000)}).then(r=>{if(!r.ok)throw r.status;return r.json()});
+async function load(){show("Home");setTimeout(()=>$("#load").remove(),1800);
+ try{const d=await get("/api/stories");S=d.stories;bot=d.bot;note="";show(tab)}
+ catch(e){note="Server not reachable ("+esc(e.name||e)+"). Check Render logs, then reopen.";show(tab);return}
+ try{me=await get("/api/me",{method:"POST",body:tg?tg.initData:""});show(tab)}catch(e){}}
+load();
 </script>
