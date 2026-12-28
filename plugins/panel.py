@@ -3,7 +3,7 @@ from pyrogram import Client, filters
 from pyrogram.types import InlineKeyboardMarkup as KB, InlineKeyboardButton as B
 from config import ADMINS, sc
 from db import db, settings, set_value, log
-from plugins.admin import form, STEPS, scan
+from plugins.admin import form, STEPS, scan, ask
 
 admin = filters.private & filters.user(ADMINS)
 want, rf = {}, {}
@@ -70,7 +70,7 @@ async def press(_, q):
         await q.message.reply(sc(ASK[arg]), reply_markup=KB([[b("cancel", "p:home")]]))
     elif action == "new":
         form[uid] = {}
-        await q.message.reply(sc(STEPS["name"]), reply_markup=KB([[b("cancel", "p:home")]]))
+        await ask(q.message, uid)
     elif action == "list":
         rows = [f"{s['_id']}. {s['name']} ({s['status']}) ₹{s['price']}" async for s in db.stories.find()]
         await q.message.reply("\n".join(rows)[:4000] or sc("no stories yet"))

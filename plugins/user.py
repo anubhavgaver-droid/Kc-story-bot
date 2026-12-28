@@ -36,7 +36,7 @@ async def card(m, s, uid):
         buttons.append([B(f"🔓 Buy ₹{s['price']}", callback_data=f"buy:{s['_id']}")])
     if URL:
         buttons.append([B("📱 Catalog", web_app=WebAppInfo(url=URL))])
-    await m.reply_photo(s["poster"], caption=f"🎧 **{s['name']}**\n\n📂 Category: {s['category']}\n🌐 Language: {s.get('language', 'Not set')}\n📌 Status: {s['status']}\n"
+    await m.reply_photo(s["poster"], caption=f"🎧 **{s['name']}**\n\n🏷 Platform: {s.get('platform', 'Not set')}\n📂 Category: {s['category']}\n🌐 Language: {s.get('language', 'Not set')}\n📌 Status: {s['status']}\n"
                         f"🔢 Total Episodes: {len(total)}\n💰 Price: ₹{s['price']}\n\n{s['about'][:500]}\n\n{access}\n"
                         + sc("send episode numbers, e.g. 3 or 1-10"), reply_markup=KB(buttons))
 
@@ -53,9 +53,10 @@ async def start(c, m):
             if s:
                 await card(m, s, m.from_user.id)
         return
-    kb = KB([[B("📱 Open Mini App", web_app=WebAppInfo(url=URL))]]) if URL else None
-    await m.reply("🎧 " + sc("welcome to kc story seller bot. send a story name to search.")
-                  + "\n/saved  /stop", reply_markup=kb)
+    from plugins.menu import main_menu
+    await m.reply(f"🎧 **{sc('welcome to kc story seller bot')}**\n\n👋 {m.from_user.mention}\n"
+                  + sc(f"first {FREE} episodes of every story are free. send a story name to search."),
+                  reply_markup=main_menu(m.from_user.id))
 
 @Client.on_message(filters.command("saved") & filters.private)
 async def saved(_, m):
@@ -105,6 +106,11 @@ async def send_range(c, q):
     sid, a, z = map(int, q.data.split(":")[1:])
     files = [e async for e in db.episodes.find({"story": sid, "numbers": {"$in": list(range(a, z + 1))}})]
     await deliver(c, q.message, q.from_user.id, await user(q.from_user.id), sid, files)
+
+@Client.on_message(filters.command("help") & filters.private)
+async def help_(_, m):
+    await m.reply(sc("send a story name to search. send episode numbers like 3 or 1-10 to get episodes.")
+                  + "\n\n/start - Home\n/saved - Saved stories\n/stop - Stop delivery")
 
 async def remove_later(msg, minutes):
     await asyncio.sleep(minutes * 60)
