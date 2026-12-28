@@ -1,4 +1,4 @@
-import asyncio, difflib, re
+import asyncio, difflib, re, time
 from pyrogram import Client, filters
 from pyrogram.errors import FloodWait, UserNotParticipant
 from pyrogram.types import InlineKeyboardMarkup as KB, InlineKeyboardButton as B, WebAppInfo
@@ -21,24 +21,20 @@ async def joined(c, m):
         return False
 
 async def card(m, s, uid):
-    await db.users.update_one({"_id": uid}, {"$set": {"current": s["_id"]}}, upsert=True)
     me = await user(uid)
     owned = s["_id"] in me.get("owned", [])
     total = set()
     async for e in db.episodes.find({"story": s["_id"]}):
         total.update(e["numbers"])
-    access = "Full access ✅" if owned else f"Free: episodes 1-{FREE}"
-    saved_row = ([B("✅ Saved", callback_data=f"save:{s['_id']}"), B("🗑 Delete", callback_data=f"unsave:{s['_id']}")]
-                 if s["_id"] in me.get("saved", []) else [B("💾 Save", callback_data=f"save:{s['_id']}")])
-    buttons = [[B("📤 Send All", callback_data=f"all:{s['_id']}"),
-                B("🔢 Select Range", callback_data=f"ranges:{s['_id']}")], saved_row]
+    saved = s["_id"] in me.get("saved", [])
+    row = [B("✅ Saved" if saved else "💾 Save", callback_data=f"{'unsave' if saved else 'save'}:{s['_id']}")]
     if not owned:
-        buttons.append([B(f"🔓 Buy ₹{s['price']}", callback_data=f"buy:{s['_id']}")])
-    if URL:
-        buttons.append([B("📱 Catalog", web_app=WebAppInfo(url=URL))])
-    await m.reply_photo(s["poster"], caption=f"🎧 **{s['name']}**\n\n🏷 Platform: {s.get('platform', 'Not set')}\n📂 Category: {s['category']}\n🌐 Language: {s.get('language', 'Not set')}\n📌 Status: {s['status']}\n"
-                        f"🔢 Total Episodes: {len(total)}\n💰 Price: ₹{s['price']}\n\n{s['about'][:500]}\n\n{access}\n"
-                        + sc("send episode numbers, e.g. 3 or 1-10"), reply_markup=KB(buttons))
+        row.append(B(f"🔓 Buy ₹{s['price']}", callback_data=f"buy:{s['_id']}"))
+    await m.reply_photo(s["poster"], caption=f"🎧 **{s['name']}**\n{s.get('platform', '-')} • {s['category']} • "
+                        f"{s.get('language', '-')}\n{len(total)} episodes • {s['status']} • ₹{s['price']}\n\n"
+                        f"{s['about'][:200]}\n\n" + ("Full access ✅" if owned else f"Free: episodes 1-{FREE}"),
+                        reply_markup=KB([[B("📤 Send All", callback_data=f"all:{s['_id']}"),
+                                          B("🔢 Select Range", callback_data=f"ranges:{s['_id']}")], row]))
 
 @Client.on_message(filters.command("start") & filters.private)
 async def start(c, m):
@@ -98,7 +94,7 @@ async def ranges(c, q):
          for a in range(1, last + 1, size)]
     await q.message.reply(sc("choose a range, or type one like 5-20"),
                           reply_markup=KB([b[i:i + 3] for i in range(0, len(b), 3)]))
-    await db.users.update_one({"_id": q.from_user.id}, {"$set": {"current": sid}}, upsert=True)
+    await db.users.update_one({"_id": q.from_user.id}, {"$set": {"current": sid, "until": time.time() + 600}}, upsert=True)
 
 @Client.on_callback_query(filters.regex(r"^rng:"))
 async def send_range(c, q):
@@ -131,8 +127,8 @@ async def text(c, m):
         return
     u = await user(uid)
     sid = u.get("current")
-    if not sid:
-        return await m.reply(sc("search a story first"))
+    if not sid or u.get("until", 0) < time.time():
+        return await m.reply(sc("open a story and tap select range first"))
     if uid in busy:
         return await m.reply(sc("please wait, or send /stop"))
     wanted = set()
