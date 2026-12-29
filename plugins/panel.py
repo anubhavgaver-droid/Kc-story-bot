@@ -112,6 +112,7 @@ async def receive(c, m):
         elif key == "delstory":
             await db.stories.delete_one({"_id": int(value)})
             await db.episodes.delete_many({"story": int(value)})
+            await db.users.update_many({}, {"$pull": {"owned": int(value), "saved": int(value)}})
             await log(c, f"🗑 Story {value} deleted")
         elif key == "grant":
             uid, sid = map(int, value.split())

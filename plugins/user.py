@@ -1,4 +1,4 @@
-import asyncio, difflib, re, time
+import asyncio, difflib, hashlib, re, time
 from pyrogram import Client, filters
 from pyrogram.errors import FloodWait, UserNotParticipant
 from pyrogram.types import InlineKeyboardMarkup as KB, InlineKeyboardButton as B, WebAppInfo
@@ -31,7 +31,7 @@ async def card(m, s, uid):
     async for e in db.episodes.find({"story": s["_id"]}):
         total.update(e["numbers"])
     keys = keyboard(s, s["_id"] in me.get("saved", []), owned)
-    poster = f"{URL}/poster/{s['_id']}" if URL else ""
+    poster = f"{URL}/poster/{s['_id']}?v={hashlib.md5(s['poster'].encode()).hexdigest()[:10]}" if URL else ""
     try:
         await api("sendRichMessage", chat_id=m.chat.id, reply_markup=keys,
                   rich_message={"html": body(s, len(total), owned, poster)})
