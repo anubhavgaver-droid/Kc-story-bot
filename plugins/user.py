@@ -4,6 +4,7 @@ from pyrogram.errors import FloodWait, UserNotParticipant
 from pyrogram.types import InlineKeyboardMarkup as KB, InlineKeyboardButton as B, WebAppInfo
 from config import URL, FREE, ADMINS, sc
 from db import db, settings, user, log
+from richcard import api, keyboard, body
 
 stop = set()
 busy = set()
@@ -20,21 +21,24 @@ async def joined(c, m):
                       reply_markup=KB([[B("Join Channel", url=s["fsublink"])]]))
         return False
 
+def pyro_keys(markup):
+    return KB([[B(x["text"], callback_data=x["callback_data"]) for x in row] for row in markup["inline_keyboard"]])
+
 async def card(m, s, uid):
     me = await user(uid)
     owned = s["_id"] in me.get("owned", [])
     total = set()
     async for e in db.episodes.find({"story": s["_id"]}):
         total.update(e["numbers"])
-    saved = s["_id"] in me.get("saved", [])
-    row = [B("✅ Saved" if saved else "💾 Save", callback_data=f"{'unsave' if saved else 'save'}:{s['_id']}")]
-    if not owned:
-        row.append(B(f"🔓 Buy ₹{s['price']}", callback_data=f"buy:{s['_id']}"))
-    await m.reply_photo(s["poster"], caption=f"🎧 **{s['name']}**\n{s.get('platform', '-')} • {s['category']} • "
-                        f"{s.get('language', '-')}\n{len(total)} episodes • {s['status']} • ₹{s['price']}\n\n"
-                        f"{s['about'][:200]}\n\n" + ("Full access ✅" if owned else f"Free: episodes 1-{FREE}"),
-                        reply_markup=KB([[B("📤 Send All", callback_data=f"all:{s['_id']}"),
-                                          B("🔢 Select Range", callback_data=f"ranges:{s['_id']}")], row]))
+    keys = keyboard(s, s["_id"] in me.get("saved", []), owned)
+    poster = f"{URL}/poster/{s['_id']}" if URL else ""
+    try:
+        await api("sendRichMessage", chat_id=m.chat.id, reply_markup=keys,
+                  rich_message={"html": body(s, len(total), owned, poster)})
+    except Exception as e:  # rich message न जाए तो साधारण card भेजो
+        print("Rich card error:", e)
+        await m.reply_photo(s["poster"], caption=f"🎧 **{s['name']}**\n{len(total)} episodes • ₹{s['price']}\n\n{s['about'][:200]}",
+                            reply_markup=pyro_keys(keys))
 
 @Client.on_message(filters.command("start") & filters.private)
 async def start(c, m):
@@ -68,9 +72,17 @@ async def halt(_, m):
 @Client.on_callback_query(filters.regex(r"^(save|unsave):"))
 async def buttons(c, q):
     action, sid = q.data.split(":")
+    sid, uid = int(sid), q.from_user.id
     op = "$addToSet" if action == "save" else "$pull"
-    await db.users.update_one({"_id": q.from_user.id}, {op: {"saved": int(sid)}}, upsert=True)
+    await db.users.update_one({"_id": uid}, {op: {"saved": sid}}, upsert=True)
     await q.answer("Saved ✅" if action == "save" else "Removed from saved")
+    s = await db.stories.find_one({"_id": sid})
+    if s and q.message:  # बटन तुरंत बदलो
+        keys = keyboard(s, action == "save", sid in (await user(uid)).get("owned", []))
+        try:
+            await api("editMessageReplyMarkup", chat_id=uid, message_id=q.message.id, reply_markup=keys)
+        except Exception as e:
+            print("Button update error:", e)
 
 @Client.on_callback_query(filters.regex(r"^all:"))
 async def send_all(c, q):
@@ -78,7 +90,7 @@ async def send_all(c, q):
     sid = int(q.data.split(":")[1])
     u = await user(q.from_user.id)
     files = [e async for e in db.episodes.find({"story": sid})]
-    await deliver(c, q.message, q.from_user.id, u, sid, files)
+    await deliver(c, None, q.from_user.id, u, sid, files)
 
 @Client.on_callback_query(filters.regex(r"^ranges:"))
 async def ranges(c, q):
@@ -88,11 +100,11 @@ async def ranges(c, q):
     async for e in db.episodes.find({"story": sid}):
         last = max(last, max(e["numbers"]))
     if not last:
-        return await q.message.reply(sc("no episodes yet"))
+        return await c.send_message(q.from_user.id, sc("no episodes yet"))
     size = max(50, (last // 60 // 50 + 1) * 50)
     b = [B(f"{a}-{min(a + size - 1, last)}", callback_data=f"rng:{sid}:{a}:{min(a + size - 1, last)}")
          for a in range(1, last + 1, size)]
-    await q.message.reply(sc("choose a range, or type one like 5-20"),
+    await c.send_message(q.from_user.id, sc("choose a range, or type one like 5-20"),
                           reply_markup=KB([b[i:i + 3] for i in range(0, len(b), 3)]))
     await db.users.update_one({"_id": q.from_user.id}, {"$set": {"current": sid, "until": time.time() + 600}}, upsert=True)
 
@@ -101,7 +113,7 @@ async def send_range(c, q):
     await q.answer()
     sid, a, z = map(int, q.data.split(":")[1:])
     files = [e async for e in db.episodes.find({"story": sid, "numbers": {"$in": list(range(a, z + 1))}})]
-    await deliver(c, q.message, q.from_user.id, await user(q.from_user.id), sid, files)
+    await deliver(c, None, q.from_user.id, await user(q.from_user.id), sid, files)
 
 @Client.on_message(filters.command("help") & filters.private)
 async def help_(_, m):
@@ -139,19 +151,19 @@ async def text(c, m):
 
 async def deliver(c, m, uid, u, sid, files):
     if uid in busy:
-        return await m.reply(sc("please wait, or send /stop"))
+        return await c.send_message(uid, sc("please wait, or send /stop"))
     files.sort(key=lambda e: e["numbers"][0])
     if sid not in u.get("owned", []):
         locked = [e for e in files if e["numbers"][-1] > FREE]
         files = [e for e in files if e not in locked]
         if locked:
-            await m.reply("🔒 " + sc("some episodes are locked. buy the full story."))
+            await c.send_message(uid, "🔒 " + sc("some episodes are locked. buy the full story."))
     if not files:
         return
     s = await settings()
     busy.add(uid)
     stop.discard(uid)
-    status = await m.reply("⏳ " + sc("please wait"))
+    status = await c.send_message(uid, "⏳ " + sc("please wait"))
     try:
         for i, e in enumerate(files):
             if uid in stop:

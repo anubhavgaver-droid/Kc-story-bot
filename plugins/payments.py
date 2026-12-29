@@ -10,9 +10,9 @@ from db import db, settings, log
 admin = filters.private & filters.user(ADMINS)
 
 @Client.on_callback_query(filters.regex(r"^buy:"))
-async def choose(_, q):
+async def choose(c, q):
     sid = q.data.split(":")[1]
-    await q.message.reply(sc("choose your payment method"), reply_markup=KB([[
+    await c.send_message(q.from_user.id, sc("choose your payment method"), reply_markup=KB([[
         B("⚡ Automatic", callback_data=f"pay:auto:{sid}"),
         B("🧾 Manual", callback_data=f"pay:manual:{sid}")]]))
     await q.answer()
@@ -33,7 +33,7 @@ async def create_order(uid, sids, mode):
     return order, cfg
 
 @Client.on_callback_query(filters.regex(r"^pay:"))
-async def pay(_, q):
+async def pay(c, q):
     _, mode, sid = q.data.split(":")
     try:
         order, cfg = await create_order(q.from_user.id, [int(sid)], mode)
@@ -42,9 +42,9 @@ async def pay(_, q):
     ask = "send your 12 digit utr number" if mode == "auto" else "send payment screenshot"
     text = f"Pay ₹{order['price']} to `{cfg['upi']}`\n\n" + sc(ask)
     if cfg.get("qr"):
-        await q.message.reply_photo(cfg["qr"], caption=text)
+        await c.send_photo(q.from_user.id, cfg["qr"], caption=text)
     else:
-        await q.message.reply(text)
+        await c.send_message(q.from_user.id, text)
     await q.answer()
 
 def check_mail(cfg, utr, price, since):
