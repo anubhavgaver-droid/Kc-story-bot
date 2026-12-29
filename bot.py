@@ -27,18 +27,19 @@ async def stories(_):
             files += 1
         sales = await db.users.count_documents({"owned": s["_id"]})
         out.append({"id": s["_id"], "name": s["name"], "status": s["status"],
-                    "category": s["category"], "platform": s.get("platform", ""), "language": s.get("language", ""), "price": s["price"],
+                    "v": hashlib.md5(s["poster"].encode()).hexdigest()[:10], "category": s["category"], "platform": s.get("platform", ""), "language": s.get("language", ""), "price": s["price"],
                     "about": s["about"], "episodes": len(count), "files": files, "sales": sales})
     return web.json_response({"bot": app.me.username, "stories": out})
 
 async def load_poster(sid):
-    if sid not in posters:
-        s = await db.stories.find_one({"_id": sid})
-        if not s:
-            raise web.HTTPNotFound()
-        data = await app.download_media(s["poster"], in_memory=True)
-        posters[sid] = bytes(data.getbuffer())
-    return posters[sid]
+    s = await db.stories.find_one({"_id": sid})
+    if not s:
+        raise web.HTTPNotFound()
+    key = s["poster"]  # cache पोस्टर के हिसाब से, ID के हिसाब से नहीं
+    if key not in posters:
+        data = await app.download_media(key, in_memory=True)
+        posters[key] = bytes(data.getbuffer())
+    return posters[key]
 
 async def warm():
     async for s in db.stories.find().sort("_id", -1).limit(30):
