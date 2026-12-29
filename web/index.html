@@ -1,6 +1,8 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
+@import url("https://fonts.googleapis.com/css2?family=Great+Vibes&family=Poppins:wght@500;800&display=swap");
+
 :root{--bg:#000;--card:#141417;--fg:#fff;--mut:#99a;--acc:#ff3f6c}
 .light{--bg:#f6f6f8;--card:#fff;--fg:#111;--mut:#667}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui;padding:0 0 90px}
@@ -30,8 +32,41 @@ nav button{flex:1;background:none;color:var(--mut);font-size:12px;padding:10px 0
 .sw{width:42px;height:24px;border-radius:12px;background:#666;position:relative}.sw:after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .2s}.sw.y{background:var(--acc)}.sw.y:after{left:21px}
 .item{display:flex;gap:12px;align-items:center}.item img{width:56px;height:72px;object-fit:cover;border-radius:8px}.item div{flex:1}
 button{transition:transform .12s}button:active{transform:scale(.93)}
+
+:root{--bg:#0a0a18;--card:#15152b;--fg:#f5f5ff;--mut:#9c9cc0;--acc:#8b5cf6;--grad:linear-gradient(135deg,#8b5cf6,#ec4899);--gold:#fbbf24}
+.light{--bg:#f4f3ff;--card:#fff;--fg:#17153a;--mut:#6b6890}
+body{background:radial-gradient(circle at 100% 0,#8b5cf633,transparent 45%) fixed,var(--bg);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+header{background:linear-gradient(135deg,#2e1065,#831843);box-shadow:0 10px 30px #0006}
+input{background:#ffffff14;border-color:#ffffff2a}.light main input{color:#17153a;border-color:#0002}
+button{background:var(--card);color:var(--fg);box-shadow:inset 0 0 0 1px #8b5cf655}
+button.on,.full.on,.c button{background:var(--grad);color:#fff;box-shadow:0 6px 18px #8b5cf655}
+h3{letter-spacing:1px;font-size:19px}h3:before{content:"";display:inline-block;width:5px;height:18px;border-radius:3px;background:var(--grad);margin-right:8px;vertical-align:-3px}
+.grid>.c{background:var(--card);border-radius:18px;padding:8px;box-shadow:0 10px 26px #0005}
+.c{position:relative;overflow:hidden}.c img{border-radius:14px}
+.tag{position:absolute;top:14px;left:14px;padding:4px 9px;border-radius:20px;background:#000b;color:#fff;font-size:11px;font-weight:700}
+.c b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.price{color:var(--gold);font-size:19px}
+.row{scroll-snap-type:x mandatory;padding-bottom:8px}.row>*{scroll-snap-align:start}
+.rank span{color:transparent;-webkit-text-stroke:2px #8b5cf6}.rank img{box-shadow:0 8px 22px #000a}
+.ban{background:var(--grad);border-radius:16px}.box,.menu{border:1px solid #8b5cf633;box-shadow:0 8px 24px #0003}
+nav{left:10px;right:10px;bottom:10px;border-radius:24px;background:color-mix(in srgb,var(--card) 85%,transparent);backdrop-filter:blur(16px);box-shadow:0 10px 30px #0008;padding:0}
+nav button,nav button.on{background:none;box-shadow:none}nav button.on{color:var(--fg)}nav button.on i{background:var(--grad);border-radius:16px;margin:0 6px;transform:translateY(-3px)}nav i{transition:.25s;padding:2px 0}
+.menu button{box-shadow:none;background:none}.hero{background:var(--grad);box-shadow:0 12px 34px #8b5cf655}.hero .ava{box-shadow:0 0 0 6px #ffffff33}
+.stats button{color:var(--gold)}.stats small{color:var(--mut)}
+.enter main>*,.enter header,.enter .hero{animation:up .45s ease both}.enter main>:nth-child(2){animation-delay:.07s}.enter main>:nth-child(3){animation-delay:.14s}.enter main>:nth-child(4){animation-delay:.21s}
+@keyframes up{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+.sk{aspect-ratio:3/5;border-radius:18px;background:linear-gradient(100deg,var(--card) 30%,#8b5cf644 50%,var(--card) 70%) 0 0/300% 100%;animation:sh 1.2s linear infinite}@keyframes sh{from{background-position:100% 0}to{background-position:0 0}}
+#load{background:radial-gradient(circle at 50% 30%,#3b1d70,#0a0a18 65%);transition:opacity .4s}
+#load h2{font-size:28px;text-align:center;background:linear-gradient(90deg,#fff,#c4b5fd,#f9a8d4,#fff);background-size:200%;-webkit-background-clip:text;color:transparent;animation:sh 2s linear infinite}
+.spin{width:180px;height:6px;border:0;border-radius:6px;background:linear-gradient(90deg,#ffffff1a 30%,#ec4899 50%,#ffffff1a 70%) 0 0/300%;animation:sh 1s linear infinite}
+.hi{font:500 13px Poppins,system-ui;letter-spacing:8px;color:#c4b5fd;animation:up .6s both}
+.brand{font:800 30px Poppins,system-ui;text-align:center;margin:4px 0;background:linear-gradient(90deg,#fff,#f9a8d4,#fbbf24,#c4b5fd,#fff);background-size:300%;-webkit-background-clip:text;color:transparent;animation:sh 3s linear infinite,up .7s .15s both;filter:drop-shadow(0 0 14px #ec489988)}
+.brand span{display:block;font:400 76px/1.1 "Great Vibes",cursive;padding:0 14px}
+.ring{position:relative;width:82px;height:82px;margin-top:22px;display:grid;place-items:center}
+.ring:before,.ring:after{content:"";position:absolute;border-radius:50%;inset:0;background:conic-gradient(#0000 10%,#8b5cf6,#ec4899,#fbbf24);-webkit-mask:radial-gradient(farthest-side,#0000 calc(100% - 6px),#000 calc(100% - 5px));mask:radial-gradient(farthest-side,#0000 calc(100% - 6px),#000 calc(100% - 5px));animation:s 1s linear infinite;filter:drop-shadow(0 0 6px #ec4899)}
+.ring:after{inset:12px;animation:s 1.6s linear infinite reverse;opacity:.7}
+.ring b{font:800 18px Poppins,system-ui;animation:beat 1.2s ease-in-out infinite}@keyframes beat{50%{transform:scale(1.25);color:#f9a8d4}}
 </style>
-<div id="load"><div class="fan"><i></i><i></i><i></i><i></i><i></i></div><h2>WELCOME TO<br>KC STORY SELLER</h2><p>Stories delivered to your chat</p><div class="spin"></div></div>
+<div id="load"><div class="fan"><i></i><i></i><i></i><i></i><i></i></div><small class="hi">WELCOME TO</small><div class="brand"><span>KC</span> Story Seller</div><p>Stories delivered to your chat</p><div class="ring"><b>KC</b></div></div>
 <div id="page"></div><nav></nav>
 <script>
 const tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand()}
@@ -43,8 +78,8 @@ function translate(){if(lang!="hi")return;const w=document.createTreeWalker(docu
 const langBtn=()=>`<button data-a="lang">${lang=="en"?"हिं":"EN"}</button>`;
 const esc=t=>String(t).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt()+";");
 const add=s=>`<button data-a="cart" data-v="${s.id}">${cart.includes(s.id)?"✓ In Cart":"Add to Cart 🛍"}</button>`;
-const card=s=>`<div class="c"><img loading="lazy" src="/poster/${s.id}" data-a="open" data-v="${s.id}"><b>${esc(s.name)}</b><small>${esc(s.category)} · ${s.episodes} eps</small><b>₹${s.price}</b>${add(s)}</div>`;
-const grid=a=>a.length?`<div class="grid">${a.map(card).join("")}</div>`:`<p class="box">${note||"No stories here yet."}</p>`;
+const card=s=>`<div class="c"><img loading="lazy" src="/poster/${s.id}" data-a="open" data-v="${s.id}"><span class="tag">${me.owned.includes(s.id)?"✓ Owned":esc(s.status)}</span><b>${esc(s.name)}</b><small>${esc(s.category)} · ${s.episodes} eps</small><b class="price">₹${s.price}</b>${add(s)}</div>`;
+const grid=a=>note.startsWith("Loading")?`<div class="grid">${'<div class="sk"></div>'.repeat(4)}</div>`:a.length?`<div class="grid">${a.map(card).join("")}</div>`:`<p class="box">${note||"No stories here yet."}</p>`;
 const found=()=>S.filter(s=>(cat=="All"||s.category==cat)&&(plat=="All"||s.platform==plat)&&s.name.toLowerCase().includes(q.toLowerCase()));
 const views={
  Home(){return`<header><div class="top"><input id="q" placeholder="Search stories"><button data-a="theme">☀</button>${langBtn()}</div></header><main>
@@ -65,7 +100,7 @@ const views={
  <main><p>MY ACTIVITY</p><div class="menu">${row("tab","Library","📚","My Library")}${row("tab","Cart","🛍","My Bag")}${row("tab","Explore","🧭","Explore")}</div>
  <p>SETTINGS</p><div class="menu">${row("theme","","🌙","Dark Mode",`<i class="sw ${dark?"y":""}"></i>`)}${row("lang","","🌐","Language",`<em>${lang=="en"?"English":"हिंदी"} ›</em>`)}</div>
  <p>SUPPORT</p><div class="menu">${row("chat","","💬","Open Bot")}</div></main>`}};
-function show(t){tab=t;$("#page").innerHTML=views[t]();
+function show(t){$("#page").className=t!=tab?"enter":"";tab=t;$("#page").innerHTML=views[t]();
  $("nav").innerHTML=[["Home","⌂"],["Explore","🧭"],["Cart","🛍"],["Library","📚"],["Profile","👤"]].map(([n,i])=>`<button class="${n==t?"on":""}" data-a="tab" data-v="${n}"><i>${i}</i>${n}${n=="Cart"&&cart.length?` (${cart.length})`:""}</button>`).join("");translate()}
 function detail(id){const s=S.find(x=>x.id==id);scrollTo(0,0);$("#page").innerHTML=`<main><p><button data-a="tab" data-v="${tab}">← Back</button></p><div class="c"><img src="/poster/${id}"></div><h2>${esc(s.name)}</h2><p>${esc(s.platform)} · ${esc(s.category)} · ${esc(s.status)} · ${esc(s.language)}</p><div class="box">Episodes: <b>${s.episodes}</b> · Files: <b>${s.files}</b></div><p>${esc(s.about)}</p><h2>₹${s.price}</h2><button class="full" data-a="cart" data-v="${id}" data-d="1">${cart.includes(s.id)?"✓ In Cart (tap to remove)":"Add to Cart"}</button><button class="full on" data-a="${me.owned.includes(id)?"go":"buy"}" data-v="${id}">${me.owned.includes(id)?"▶ Open in Bot":"🔒 Buy Now"}</button></main>`;translate()}
 function chat(p){if(!bot)return;const u=`https://t.me/${bot}${p?"?start=s_"+p:""}`;if(tg){tg.openTelegramLink(u);tg.close()}else location.href=u}
@@ -103,7 +138,7 @@ async function fill(){const pick=[...S].sort(()=>Math.random()-.5).slice(0,8);if
  await Promise.race([Promise.all(pick.map(s=>preload(s.id))),wait(10000)]);if(!urls.length)return;
  deck.forEach((c,i)=>{image(c);place(c,i)});timer=setInterval(move,900)}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-const hide=()=>{clearInterval(timer);const l=$("#load");if(l)l.remove()};
+const hide=()=>{clearInterval(timer);const l=$("#load");if(l){l.style.opacity=0;setTimeout(()=>l.remove(),400)}$("#page").className="enter"};
 async function load(){show("Home");
  try{const d=await get("/api/stories");S=d.stories;bot=d.bot;note="";show(tab);await fill();await wait(urls.length?4500:800);hide()}
  catch(e){note="Server not reachable ("+esc(e.name||e)+"). Check Render logs, then reopen.";show(tab);hide();return}
