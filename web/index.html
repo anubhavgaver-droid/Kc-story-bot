@@ -29,6 +29,7 @@ nav button{flex:1;background:none;color:var(--mut);font-size:12px;padding:10px 0
 .menu{background:var(--card);border-radius:18px;margin:8px 0 18px}.menu button{display:flex;width:100%;align-items:center;gap:12px;background:none;color:var(--fg);padding:16px;text-align:left;border-radius:0;border-bottom:1px solid #8882}.menu button:last-child{border:0}.menu span{flex:1}.menu em{font-style:normal;color:var(--mut)}
 .sw{width:42px;height:24px;border-radius:12px;background:#666;position:relative}.sw:after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .2s}.sw.y{background:var(--acc)}.sw.y:after{left:21px}
 .item{display:flex;gap:12px;align-items:center}.item img{width:56px;height:72px;object-fit:cover;border-radius:8px}.item div{flex:1}
+button{transition:transform .12s}button:active{transform:scale(.93)}
 </style>
 <div id="load"><div class="fan"><i></i><i></i><i></i><i></i><i></i></div><h2>WELCOME TO<br>KC STORY SELLER</h2><p>Stories delivered to your chat</p><div class="spin"></div></div>
 <div id="page"></div><nav></nav>
@@ -74,7 +75,7 @@ try{cart=JSON.parse(localStorage.cart||"[]")}catch(e){}
 async function done(r){msg=r.text;if(r.ok&&pay.mode=="auto"){me=await api("/api/me",{});cart=[];keep();pay=null}show("Cart")}
 const fail=()=>{msg="Request failed. Open the app from the bot and try again.";show("Cart")};
 document.addEventListener("click",e=>{const el=e.target.closest("[data-a]");if(!el)return;const{a,v}=el.dataset;
- if(a=="tab"){msg="";pay=null}
+ if(a=="tab"){msg="";pay=null;if(v=="Library"||v=="Profile")api("/api/me",{}).then(r=>{me=r;if(tab==v)show(v)}).catch(()=>{})}
  if(a=="buy"){if(!cart.includes(+v))cart.push(+v);keep();msg="";pay=null;show("Cart")}
  if(a=="order")api("/api/order",{stories:cart,mode:v}).then(r=>{if(r.error)msg=r.error;else{pay={...r,mode:v};msg=""}show("Cart")}).catch(fail);
  if(a=="back"){pay=null;msg="";show("Cart")}
